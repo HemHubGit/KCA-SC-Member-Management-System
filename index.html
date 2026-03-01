@@ -85,6 +85,9 @@ nav{background:linear-gradient(135deg,var(--crimson) 0%,var(--crimson-dark) 100%
 .bnav-btn .bn-icon{font-size:21px;line-height:1.15;}
 .bnav-btn.active{color:var(--crimson);border-top-color:var(--crimson);}
 .bnav-btn span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:52px;}
+.bnav-tray-btn{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;background:var(--silk);border:none;border-radius:10px;cursor:pointer;color:#555;font-size:11px;font-family:'DM Sans',sans-serif;font-weight:500;transition:all 0.15s;}
+.bnav-tray-btn:active,.bnav-tray-btn:hover{background:#f0e0e0;color:var(--crimson);}
+.bnav-tray-btn.active{background:#fdecea;color:var(--crimson);font-weight:700;}
 
 /* ── PAGES ── */
 .page{display:none;}
@@ -761,21 +764,39 @@ tr:hover td{background:#fdf8f0;}
 <!-- BOTTOM TAB BAR (mobile) -->
 <div class="bottom-nav" id="bottomNav">
   <div class="bottom-nav-inner">
-    <button class="bnav-btn active" id="bnav-dashboard" onclick="showPage('dashboard',null);updateBnav('dashboard')">
+    <button class="bnav-btn active" id="bnav-dashboard" onclick="showPage('dashboard',null);updateBnav('dashboard');closeBnavMore()">
       <span class="bn-icon">🏠</span><span>Home</span>
     </button>
-    <button class="bnav-btn" id="bnav-members" onclick="showPage('members',null);updateBnav('members')">
+    <button class="bnav-btn" id="bnav-members" onclick="showPage('members',null);updateBnav('members');closeBnavMore()">
       <span class="bn-icon">👥</span><span>Members</span>
     </button>
-    <button class="bnav-btn" id="bnav-payments" onclick="showPage('payments',null);updateBnav('payments')">
+    <button class="bnav-btn" id="bnav-payments" onclick="showPage('payments',null);updateBnav('payments');closeBnavMore()">
       <span class="bn-icon">💳</span><span>Payments</span>
     </button>
-    <button class="bnav-btn" id="bnav-attendance" onclick="showPage('attendance',null);updateBnav('attendance')">
+    <button class="bnav-btn" id="bnav-attendance" onclick="showPage('attendance',null);updateBnav('attendance');closeBnavMore()">
       <span class="bn-icon">📅</span><span>Events</span>
     </button>
-    <button class="bnav-btn" id="bnav-settings" onclick="showPage('settings',null);updateBnav('settings')">
-      <span class="bn-icon">⚙️</span><span>More</span>
+    <button class="bnav-btn" id="bnav-more-toggle" onclick="toggleBnavMore(this)">
+      <span class="bn-icon">⋯</span><span>More</span>
     </button>
+  </div>
+  <!-- More tray — slides up above the bottom bar -->
+  <div id="bnavMoreTray" style="display:none;position:absolute;bottom:100%;left:0;right:0;background:white;border-top:2px solid var(--border);box-shadow:0 -4px 24px rgba(0,0,0,0.18);border-radius:16px 16px 0 0;padding:8px 8px 4px;">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:6px 4px 4px;">
+      <button class="bnav-tray-btn" id="bnav-comms" onclick="showPage('comms',null);updateBnav('comms');closeBnavMore()">
+        <span style="font-size:26px;">📢</span><span>Comms</span>
+      </button>
+      <button class="bnav-tray-btn" id="bnav-settings" onclick="showPage('settings',null);updateBnav('settings');closeBnavMore()">
+        <span style="font-size:26px;">⚙️</span><span>Settings</span>
+      </button>
+      <button class="bnav-tray-btn" id="bnav-import" onclick="showPage('import',null);updateBnav('import');closeBnavMore()">
+        <span style="font-size:26px;">📥</span><span>Import</span>
+      </button>
+      <button class="bnav-tray-btn" id="bnav-admins" onclick="showPage('admins',null);updateBnav('admins');closeBnavMore()">
+        <span style="font-size:26px;">👮</span><span>Admins</span>
+      </button>
+    </div>
+    <div style="text-align:center;padding:4px 0 6px;color:#bbb;font-size:11px;">tap outside to close</div>
   </div>
 </div>
 
@@ -1923,7 +1944,52 @@ window.onload = () => {
   }
 };
 
+// ── DEVICE / RESPONSIVE DETECTION ─────────────────────────────
+function isTouchDevice(){
+  return (('ontouchstart' in window) ||
+    (navigator.maxTouchPoints > 0) ||
+    (navigator.msMaxTouchPoints > 0));
+}
+function isIOS(){
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+function isMobileWidth(){
+  return window.innerWidth <= 768;
+}
+
+function applyDeviceNav(){
+  const bottomNav = document.getElementById('bottomNav');
+  const desktopNav = document.getElementById('desktopNav');
+  const hamburger = document.getElementById('hamburgerBtn');
+  const useMobileNav = isMobileWidth() || isIOS() || (isTouchDevice() && window.innerWidth <= 1100);
+
+  if(useMobileNav){
+    bottomNav.style.display = 'block';
+    document.body.classList.add('mobile-layout');
+    // Add bottom padding so content isn't hidden behind nav
+    document.body.style.paddingBottom = 'max(64px, calc(64px + env(safe-area-inset-bottom)))';
+  } else {
+    bottomNav.style.display = 'none';
+    document.body.classList.remove('mobile-layout');
+    document.body.style.paddingBottom = '';
+  }
+
+  // Also show/hide admin button in tray based on permissions
+  const perms = getAccessLevel ? getAccessLevel() : {canAdmins:true};
+  const adminsBtn = document.getElementById('bnav-admins');
+  if(adminsBtn) adminsBtn.parentElement.style.display = perms.canAdmins ? '' : 'none';
+}
+
+// Re-evaluate on resize (e.g. rotating phone/tablet)
+window.addEventListener('resize', function(){
+  applyDeviceNav();
+});
+
 function initApp() {
+  // ── Device detection: show bottom nav on touch/mobile devices ──
+  applyDeviceNav();
+
   // Show/hide admin nav link based on access
   const perms = getAccessLevel();
   document.getElementById('adminNavLink').style.display = perms.canAdmins ? '' : 'none';
@@ -2068,12 +2134,51 @@ function closeMobileMenu(){
   document.getElementById('mobileMenu').classList.remove('open');
   document.getElementById('hamburgerBtn').classList.remove('open');
 }
+// Pages that live in the "More" tray
+const TRAY_PAGES = ['comms','settings','import','admins'];
+
 function updateBnav(pageId){
+  // Clear all bottom bar active states
   document.querySelectorAll('.bnav-btn').forEach(b=>b.classList.remove('active'));
-  const b=document.getElementById('bnav-'+pageId);
-  if(b)b.classList.add('active');
+  document.querySelectorAll('.bnav-tray-btn').forEach(b=>b.classList.remove('active'));
+  // If this page is in the tray, highlight the "⋯ More" button
+  if(TRAY_PAGES.includes(pageId)){
+    const moreBtn = document.getElementById('bnav-more-toggle');
+    if(moreBtn) moreBtn.classList.add('active');
+  } else {
+    const b = document.getElementById('bnav-'+pageId);
+    if(b) b.classList.add('active');
+  }
+  // Also highlight the tray button itself if visible
+  const tb = document.getElementById('bnav-'+pageId);
+  if(tb && tb.classList.contains('bnav-tray-btn')) tb.classList.add('active');
 }
+
+function toggleBnavMore(btn){
+  const tray = document.getElementById('bnavMoreTray');
+  const isOpen = tray.style.display !== 'none';
+  if(isOpen){ closeBnavMore(); }
+  else { tray.style.display='block'; btn.classList.add('active'); }
+}
+function closeBnavMore(){
+  const tray = document.getElementById('bnavMoreTray');
+  if(tray) tray.style.display='none';
+  // Remove active from more toggle only if current page isn't a tray page
+  const activePage = document.querySelector('.page.active');
+  const activeId = activePage ? activePage.id.replace('page-','') : '';
+  if(!TRAY_PAGES.includes(activeId)){
+    const moreBtn = document.getElementById('bnav-more-toggle');
+    if(moreBtn) moreBtn.classList.remove('active');
+  }
+}
+
+// Close tray when tapping outside it
 document.addEventListener('click',function(e){
+  const tray = document.getElementById('bnavMoreTray');
+  const moreBtn = document.getElementById('bnav-more-toggle');
+  if(tray && tray.style.display!=='none' && !tray.contains(e.target) && moreBtn && !moreBtn.contains(e.target)){
+    closeBnavMore();
+  }
   const menu=document.getElementById('mobileMenu');
   const hbtn=document.getElementById('hamburgerBtn');
   if(menu&&menu.classList.contains('open')&&!menu.contains(e.target)&&!hbtn.contains(e.target))
